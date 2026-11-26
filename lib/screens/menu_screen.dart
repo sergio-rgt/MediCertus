@@ -3,216 +3,112 @@ import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import 'pacientes_screen.dart';
 
-/// PANTALLA: MENÚ PRINCIPAL
-///
-/// Muestra la información del usuario autenticado
-/// y los módulos disponibles según su rol.
-///
-/// Responsabilidades:
-/// - Identificar al usuario que inició sesión.
-/// - Mostrar los módulos correspondientes a su rol.
-/// - Permitir la navegación hacia Pacientes.
-/// - Administrar el cierre de sesión.
-///
-/// Los permisos visuales no sustituyen la validación
-/// de autorización que realiza la API Node.js.
 class MenuScreen extends StatelessWidget {
-
-  /// Usuario autenticado recibido desde LoginPage.
   final Usuario usuario;
 
-  const MenuScreen({
-    super.key,
-    required this.usuario,
-  });
+  const MenuScreen({super.key, required this.usuario});
 
-
-  // =====================================================
-  // 1. CIERRE DE SESIÓN
-  // =====================================================
-
-  /// Elimina el JWT almacenado en el dispositivo
-  /// y regresa a la pantalla inicial.
-  ///
-  /// pushNamedAndRemoveUntil elimina las rutas anteriores
-  /// para impedir que el botón Atrás vuelva al menú.
   Future<void> _cerrarSesion(BuildContext context) async {
     try {
-      // Eliminar el token de autenticación.
       await AuthService().eliminarToken();
-
-      // Comprobar que el contexto continúa disponible.
       if (!context.mounted) return;
-
-      // Regresar al Login y limpiar la navegación.
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/',
-        (route) => false,
-      );
-
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
     } catch (error) {
       if (!context.mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo cerrar la sesión'),
-        ),
+        const SnackBar(content: Text('No se pudo cerrar la sesión')),
       );
     }
   }
 
-
-  // =====================================================
-  // 2. COMPONENTE REUTILIZABLE DE MÓDULOS
-  // =====================================================
-
-  /// Construye una tarjeta para representar un módulo.
-  ///
-  /// Parámetros:
-  /// - titulo: nombre del módulo.
-  /// - descripcion: explicación breve.
-  /// - icono: símbolo gráfico del módulo.
-  ///
-  /// Actualmente solo Pacientes tiene una pantalla
-  /// implementada en esta aplicación Flutter.
   Widget _crearModulo(
     BuildContext context, {
     required String titulo,
     required String descripcion,
     required IconData icono,
+    required Color colorTema,
   }) {
-    return Card(
-      elevation: 2,
+    return Container(
       margin: const EdgeInsets.only(bottom: 16),
-
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 2,
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
-
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-
-        // Determinar qué ocurre al seleccionar el módulo.
-        onTap: () {
-
-          if (titulo == 'Pacientes') {
-
-            // Abrir el listado de pacientes.
-            // Se transmite el usuario para evaluar
-            // los permisos de registro y edición.
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => PacientesScreen(
-                  usuario: usuario,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            if (titulo == 'Pacientes') {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PacientesScreen(usuario: usuario),
                 ),
-              ),
-            );
-
-          } else {
-
-            // Los demás módulos aún no tienen
-            // pantallas implementadas en Flutter.
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Módulo $titulo: pantalla pendiente',
+              );
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Módulo $titulo: pantalla pendiente')),
+              );
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colorTema.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(icono, color: colorTema, size: 28),
                 ),
-              ),
-            );
-          }
-        },
-
-        // Representación visual de la tarjeta.
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-
-          child: Row(
-            children: [
-
-              // Ícono del módulo.
-              Container(
-                padding: const EdgeInsets.all(14),
-
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE9F2FF),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-
-                child: Icon(
-                  icono,
-                  color: const Color(0xFF1565C0),
-                  size: 30,
-                ),
-              ),
-
-              const SizedBox(width: 16),
-
-              // Nombre y descripción del módulo.
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-
-                  children: [
-                    Text(
-                      titulo,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titulo,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2C3E50),
+                        ),
                       ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    Text(
-                      descripcion,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey,
+                      const SizedBox(height: 4),
+                      Text(
+                        descripcion,
+                        style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-
-              const Icon(
-                Icons.chevron_right,
-                color: Colors.grey,
-              ),
-            ],
+                Icon(Icons.arrow_forward_ios, color: Colors.grey.shade400, size: 16),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-
-  // =====================================================
-  // 3. CONSTRUCCIÓN DEL MENÚ PRINCIPAL
-  // =====================================================
-
-  /// Construye el menú según los permisos del usuario.
   @override
   Widget build(BuildContext context) {
-
-    // El rol llega como String en el modelo Usuario.
-    // Lo convertimos a entero para evaluar permisos.
     final rol = int.tryParse(usuario.rol);
-
-    // Permisos visuales equivalentes a MediCertus Web.
-    //
-    // Rol 1: Administrador.
-    // Rol 2: Operador.
-    // Rol 3: Médico.
     final puedeUsuarios = rol == 1;
-
-    final puedePacientes =
-        rol == 1 || rol == 2 || rol == 3;
-
+    final puedePacientes = rol == 1 || rol == 2 || rol == 3;
     final puedeServicios = rol == 1 || rol == 3;
 
-    // Obtener el nombre descriptivo del rol.
     final nombreRol = switch (rol) {
       1 => 'Administrador',
       2 => 'Operador',
@@ -221,114 +117,165 @@ class MenuScreen extends StatelessWidget {
     };
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FB),
-
-      // ======================================
-      // BARRA SUPERIOR
-      // ======================================
-
-      appBar: AppBar(
-        title: const Text('MediCertus'),
-        backgroundColor: const Color(0xFF1565C0),
-        foregroundColor: Colors.white,
-
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Cerrar sesión',
-            onPressed: () => _cerrarSesion(context),
-          ),
-        ],
-      ),
-
-      // ======================================
-      // INFORMACIÓN DEL USUARIO Y MÓDULOS
-      // ======================================
-
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-
+      backgroundColor: const Color(0xFFF4F7FC),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
-            // Identificación del usuario autenticado.
-            Text(
-              'Bienvenido, ${usuario.nombre}',
-              style: const TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
+            // ==========================================
+            // 1. HEADER COMPACTO (Solo Logo, Nombre y Salir)
+            // ==========================================
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.only(top: 50, bottom: 16, left: 20, right: 20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF1565C0), Color(0xFF0D47A1)], // Azul oscuro elegante
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 8,
+                    offset: Offset(0, 4),
+                  )
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Logo (Cruz por ahora) + Nombre de la app
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.local_hospital, 
+                        color: Colors.white, 
+                        size: 30,
+                      ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'MediCertus',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Botón de Cerrar Sesión
+                  IconButton(
+                    icon: const Icon(Icons.logout, color: Colors.white),
+                    tooltip: 'Cerrar sesión',
+                    onPressed: () => _cerrarSesion(context),
+                  ),
+                ],
               ),
             ),
 
-            const SizedBox(height: 8),
-
-            Text('Usuario: ${usuario.coduser}'),
-            Text('Rol: $nombreRol'),
-
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 20),
-
-            const Text(
-              'MENÚ PRINCIPAL',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1565C0),
+            // ==========================================
+            // 2. SECCIÓN DE BIENVENIDA (Separada del Header)
+            // ==========================================
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
+              child: Row(
+                children: [
+                  // Avatar del usuario
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: const Color(0xFF1565C0).withOpacity(0.1),
+                    child: const Icon(
+                      Icons.person, 
+                      size: 35, 
+                      color: Color(0xFF1565C0),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  // Textos de bienvenida
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bienvenido, ${usuario.nombre}',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF2C3E50),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Usuario: ${usuario.coduser}  |  $nombreRol',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
 
-            const SizedBox(height: 20),
+            // ==========================================
+            // 3. MENÚ DE MÓDULOS
+            // ==========================================
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'MENÚ PRINCIPAL',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
-            // ======================================
-            // MÓDULO USUARIOS
-            // ======================================
+                  if (puedeUsuarios)
+                    _crearModulo(
+                      context,
+                      titulo: 'Usuarios',
+                      descripcion: 'Administración de usuarios y accesos',
+                      icono: Icons.admin_panel_settings_rounded,
+                      colorTema: Colors.deepPurple,
+                    ),
 
-            // Disponible para administradores.
-            if (puedeUsuarios)
-              _crearModulo(
-                context,
-                titulo: 'Usuarios',
-                descripcion:
-                    'Administración de usuarios y accesos',
-                icono: Icons.people_alt_outlined,
+                  if (puedePacientes)
+                    _crearModulo(
+                      context,
+                      titulo: 'Pacientes',
+                      descripcion: 'Registro y consulta de pacientes',
+                      icono: Icons.people_alt_rounded,
+                      colorTema: Colors.blue,
+                    ),
+
+                  if (puedeServicios)
+                    _crearModulo(
+                      context,
+                      titulo: 'Servicios',
+                      descripcion: 'Atenciones médicas y triaje',
+                      icono: Icons.medical_services_rounded,
+                      colorTema: Colors.teal,
+                    ),
+
+                  if (!puedeUsuarios && !puedePacientes && !puedeServicios)
+                    const Text('No hay módulos autorizados para este rol.'),
+                ],
               ),
-
-            // ======================================
-            // MÓDULO PACIENTES
-            // ======================================
-
-            // Administradores, operadores y médicos.
-            if (puedePacientes)
-              _crearModulo(
-                context,
-                titulo: 'Pacientes',
-                descripcion:
-                    'Registro y consulta de pacientes',
-                icono: Icons.person_outline,
-              ),
-
-            // ======================================
-            // MÓDULO SERVICIOS
-            // ======================================
-
-            // Administradores y médicos.
-            if (puedeServicios)
-              _crearModulo(
-                context,
-                titulo: 'Servicios',
-                descripcion:
-                    'Atenciones médicas y triaje',
-                icono: Icons.medical_services_outlined,
-              ),
-
-            // Mensaje cuando el rol no tiene módulos.
-            if (!puedeUsuarios &&
-                !puedePacientes &&
-                !puedeServicios)
-              const Text(
-                'No hay módulos autorizados para este rol.',
-              ),
+            ),
           ],
         ),
       ),

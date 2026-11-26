@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:shared_preferences/shared_preferences.dart';
+
 
 /// SERVICIO: AUTENTICACIÓN
 ///
@@ -48,30 +51,88 @@ class AuthService {
   /// Guarda el JWT recibido después de iniciar sesión.
   ///
   /// El token se identifica con la clave 'jwt_token'.
-  Future<void> guardarToken(String token) async {
-    await _storage.write(
-      key: 'jwt_token',
-      value: token,
-    );
-  }
+  // Future<void> guardarToken(String token) async {
+  //   await _storage.write(
+  //     key: 'jwt_token',
+  //     value: token,
+  //   );
+  // }
 
   /// Recupera el JWT almacenado en el dispositivo.
   ///
   /// Devuelve null cuando no existe un token guardado.
-  Future<String?> obtenerToken() async {
-    return await _storage.read(
-      key: 'jwt_token',
-    );
-  }
+  // Future<String?> obtenerToken() async {
+  //   return await _storage.read(
+  //     key: 'jwt_token',
+  //   );
+  // }
 
   /// Elimina el JWT del almacenamiento seguro.
   ///
   /// Se utiliza cuando el usuario cierra sesión.
-  Future<void> eliminarToken() async {
-    await _storage.delete(
-      key: 'jwt_token',
-    );
+  // Future<void> eliminarToken() async {
+  //   await _storage.delete(
+  //     key: 'jwt_token',
+  //   );
+  // }
+
+  
+  Future<void> guardarToken(String token) async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('jwt_token', token);
+    } else {
+      const storage = FlutterSecureStorage();
+      await storage.write(key: 'jwt_token', value: token);
+    }
   }
+
+  Future<String?> obtenerToken() async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('jwt_token');
+    } else {
+      const storage = FlutterSecureStorage();
+      return await storage.read(key: 'jwt_token');
+    }
+  }
+
+  Future<void> eliminarToken() async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('jwt_token');
+    } else {
+      const storage = FlutterSecureStorage();
+      await storage.delete(key: 'jwt_token');
+    }
+  }
+
+
+
+
+//
+//
+//
+  Future<Map<String, dynamic>> registrarUsuario(String coduser, String pass, String nombre) async {
+    final respuesta = await http.post(
+      Uri.parse('$baseUrl/api/register'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'coduser': coduser.trim(),
+        'pass': pass, // Usamos 'pass' porque así se llama en tu base de datos
+        'nombre': nombre.trim(),
+      }),
+    ).timeout(const Duration(seconds: 15));
+
+    return jsonDecode(respuesta.body);
+  }
+
+
+
+
+
+
+
 
 
   // =====================================================

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import 'menu_screen.dart';
+import 'register_screen.dart';
 
 /// PANTALLA: INICIO DE SESIÓN
 ///
@@ -176,7 +177,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-
+  
   // =====================================================
   // 4. CONSTRUCCIÓN DE LA INTERFAZ
   // =====================================================
@@ -346,6 +347,16 @@ class _LoginPageState extends State<LoginPage> {
                     ),
 
                     const SizedBox(height: 32),
+                    // Agrega esto debajo del SizedBox del botón de Iniciar Sesión
+                    TextButton(
+                      onPressed: () {
+                       Navigator.push(
+                       context,
+                        MaterialPageRoute(builder: (context) => const RegisterScreen()),
+                    );
+                    },
+                    child: const Text('¿No tienes cuenta? Regístrate aquí'),
+                    ),
 
 
                     // ======================================
