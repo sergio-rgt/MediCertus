@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
 import 'pacientes_screen.dart';
+import 'usuarios_screen.dart'; // <-- Asegúrate de tener estos imports
+import 'servicios_screen.dart';
 
 class MenuScreen extends StatelessWidget {
   final Usuario usuario;
@@ -21,90 +23,11 @@ class MenuScreen extends StatelessWidget {
     }
   }
 
-  Widget _crearModulo(
-    BuildContext context, {
-    required String titulo,
-    required String descripcion,
-    required IconData icono,
-    required Color colorTema,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 2,
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () {
-            if (titulo == 'Pacientes') {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => PacientesScreen(usuario: usuario),
-                ),
-              );
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Módulo $titulo: pantalla pendiente')),
-              );
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colorTema.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(icono, color: colorTema, size: 28),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titulo,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF2C3E50),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        descripcion,
-                        style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.arrow_forward_ios, color: Colors.grey.shade400, size: 16),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final rol = int.tryParse(usuario.rol);
+    
+    // Permisos según el rol
     final puedeUsuarios = rol == 1;
     final puedePacientes = rol == 1 || rol == 2 || rol == 3;
     final puedeServicios = rol == 1 || rol == 3;
@@ -113,168 +36,120 @@ class MenuScreen extends StatelessWidget {
       1 => 'Administrador',
       2 => 'Operador',
       3 => 'Médico',
-      _ => 'Sin rol reconocido',
+      _ => 'Sin rol',
     };
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      
+      // 1. EL APP BAR CON EL BOTÓN DE MENÚ
+      appBar: AppBar(
+        title: const Text('MediCertus'),
+        backgroundColor: const Color(0xFF1565C0),
+        foregroundColor: Colors.white,
+        // El icono de hamburguesa se agrega automáticamente al definir un Drawer
+      ),
+
+      // 2. LA VENTANA LATERAL (DRAWER)
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
           children: [
-            // ==========================================
-            // 1. HEADER COMPACTO (Solo Logo, Nombre y Salir)
-            // ==========================================
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(top: 50, bottom: 16, left: 20, right: 20),
+            // Encabezado del menú lateral
+            DrawerHeader(
               decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF1565C0), Color(0xFF0D47A1)], // Azul oscuro elegante
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(20),
-                  bottomRight: Radius.circular(20),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 8,
-                    offset: Offset(0, 4),
-                  )
-                ],
+                color: Color(0xFF1565C0),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Logo (Cruz por ahora) + Nombre de la app
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.local_hospital, 
-                        color: Colors.white, 
-                        size: 30,
-                      ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'MediCertus',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    ],
-                  ),
-                  // Botón de Cerrar Sesión
-                  IconButton(
-                    icon: const Icon(Icons.logout, color: Colors.white),
-                    tooltip: 'Cerrar sesión',
-                    onPressed: () => _cerrarSesion(context),
-                  ),
-                ],
-              ),
-            ),
-
-            // ==========================================
-            // 2. SECCIÓN DE BIENVENIDA (Separada del Header)
-            // ==========================================
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
-              child: Row(
-                children: [
-                  // Avatar del usuario
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: const Color(0xFF1565C0).withOpacity(0.1),
-                    child: const Icon(
-                      Icons.person, 
-                      size: 35, 
-                      color: Color(0xFF1565C0),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  // Textos de bienvenida
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bienvenido, ${usuario.nombre}',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2C3E50),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Usuario: ${usuario.coduser}  |  $nombreRol',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ==========================================
-            // 3. MENÚ DE MÓDULOS
-            // ==========================================
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Text(
-                    'MENÚ PRINCIPAL',
-                    style: TextStyle(
-                      fontSize: 14,
+                  const CircleAvatar(
+                    radius: 30,
+                    backgroundColor: Colors.white,
+                    child: Icon(Icons.person, size: 40, color: Color(0xFF1565C0)),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    usuario.nombre,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey,
-                      letterSpacing: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  if (puedeUsuarios)
-                    _crearModulo(
-                      context,
-                      titulo: 'Usuarios',
-                      descripcion: 'Administración de usuarios y accesos',
-                      icono: Icons.admin_panel_settings_rounded,
-                      colorTema: Colors.deepPurple,
+                  Text(
+                    nombreRol,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
                     ),
-
-                  if (puedePacientes)
-                    _crearModulo(
-                      context,
-                      titulo: 'Pacientes',
-                      descripcion: 'Registro y consulta de pacientes',
-                      icono: Icons.people_alt_rounded,
-                      colorTema: Colors.blue,
-                    ),
-
-                  if (puedeServicios)
-                    _crearModulo(
-                      context,
-                      titulo: 'Servicios',
-                      descripcion: 'Atenciones médicas y triaje',
-                      icono: Icons.medical_services_rounded,
-                      colorTema: Colors.teal,
-                    ),
-
-                  if (!puedeUsuarios && !puedePacientes && !puedeServicios)
-                    const Text('No hay módulos autorizados para este rol.'),
+                  ),
                 ],
               ),
+            ),
+            
+            // MÓDULOS EN EL MENÚ LATERAL
+            if (puedeUsuarios)
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings, color: Colors.deepPurple),
+                title: const Text('Usuarios'),
+                onTap: () {
+                  Navigator.pop(context); // Cierra el menú lateral
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => const UsuariosScreen()));
+                },
+              ),
+
+            if (puedePacientes)
+              ListTile(
+                leading: const Icon(Icons.people_alt, color: Colors.blue),
+                title: const Text('Pacientes'),
+                onTap: () {
+                  Navigator.pop(context); // Cierra el menú lateral
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => PacientesScreen(usuario: usuario)));
+                },
+              ),
+
+            if (puedeServicios)
+              ListTile(
+                leading: const Icon(Icons.medical_services, color: Colors.teal),
+                title: const Text('Servicios'),
+                onTap: () {
+                  Navigator.pop(context); // Cierra el menú lateral
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => const ServiciosScreen()));
+                },
+              ),
+
+            const Divider(),
+
+            // BOTÓN CERRAR SESIÓN
+            ListTile(
+              leading: const Icon(Icons.logout, color: Colors.red),
+              title: const Text('Cerrar Sesión', style: TextStyle(color: Colors.red)),
+              onTap: () {
+                Navigator.pop(context);
+                _cerrarSesion(context);
+              },
+            ),
+          ],
+        ),
+      ),
+
+      // 3. EL CUERPO PRINCIPAL (Limpio, sin las tarjetas)
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.local_hospital, size: 100, color: Colors.blue.shade200),
+            const SizedBox(height: 20),
+            const Text(
+              'Bienvenido a MediCertus',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Usa el menú de la izquierda para navegar',
+              style: TextStyle(fontSize: 16, color: Colors.grey),
             ),
           ],
         ),
