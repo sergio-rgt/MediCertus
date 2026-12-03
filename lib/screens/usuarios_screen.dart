@@ -39,18 +39,18 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
   }
 
   // --- FORMULARIO DE CREACIÓN ---
-  void _mostrarFormularioNuevoUsuario() {
+    void _mostrarFormularioUsuario({Usuario? usuarioEditar}) {
     final formKey = GlobalKey<FormState>();
-    final coduserController = TextEditingController();
+    final coduserController = TextEditingController(text: usuarioEditar?.coduser ?? '');
     final passController = TextEditingController();
-    final nombreController = TextEditingController();
-    String rolSeleccionado = '1';
+    final nombreController = TextEditingController(text: usuarioEditar?.nombre ?? '');
+    String rolSeleccionado = usuarioEditar?.rol ?? '1';
 
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Nuevo Usuario'),
+          title: Text(usuarioEditar == null ? 'Nuevo Usuario' : 'Editar Usuario'),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -67,12 +67,14 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                     decoration: const InputDecoration(labelText: 'Usuario (coduser)'),
                     validator: (v) => v!.isEmpty ? 'Requerido' : null,
                   ),
-                  TextFormField(
-                    controller: passController,
-                    decoration: const InputDecoration(labelText: 'Contraseña'),
-                    obscureText: true,
-                    validator: (v) => v!.length < 4 ? 'Mínimo 4 caracteres' : null,
-                  ),
+                  // Solo pedimos contraseña si es un usuario NUEVO
+                  if (usuarioEditar == null)
+                    TextFormField(
+                      controller: passController,
+                      decoration: const InputDecoration(labelText: 'Contraseña'),
+                      obscureText: true,
+                      validator: (v) => v!.length < 4 ? 'Mínimo 4 caracteres' : null,
+                    ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     value: rolSeleccionado,
@@ -94,28 +96,69 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
                   try {
-                    await _service.guardarUsuario({
+                    final data = {
                       'coduser': coduserController.text.trim(),
-                      'password': passController.text,
                       'nombre': nombreController.text.trim(),
-                      'flgactivo': 1,
+                      'flgactivo': usuarioEditar?.flgactivo ?? 1, // Mantiene el estado actual
                       'rol': int.parse(rolSeleccionado),
-                    });
+                    };
+                    
+                    // Si es nuevo, agregamos la contraseña
+                    if (usuarioEditar == null) {
+                      data['password'] = passController.text;
+                    }
+
+                    await _service.guardarUsuario(data, id: usuarioEditar?.iduser);
+                    
                     if (context.mounted) Navigator.pop(context);
                     _actualizar();
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usuario creado')));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(usuarioEditar == null ? 'Usuario creado' : 'Usuario actualizado'))
+                    );
                   } catch (e) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
                   }
                 }
               },
-              child: const Text('Guardar'),
+              child: Text(usuarioEditar == null ? 'Guardar' : 'Actualizar'),
             ),
           ],
         );
       },
     );
   }
+
+    Future<void> _eliminarUsuario(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar usuario?'),
+        content: const Text('Esta acción no se puede deshacer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true), 
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await _service.eliminarUsuario(id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usuario eliminado')));
+          _actualizar();
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -184,10 +227,27 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                           ),
                           title: Text(u.nombre, style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text('Usuario: ${u.coduser}\nRol: ${_nombreRol(u.rol)}'),
-                          trailing: Text(
-                            u.flgactivo == 1 ? 'Activo' : 'Inactivo',
-                            style: TextStyle(color: u.flgactivo == 1 ? Colors.green : Colors.red, fontWeight: FontWeight.bold),
-                          ),
+                                                  trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              u.flgactivo == 1 ? 'Activo' : 'Inactivo',
+                              style: TextStyle(
+                                color: u.flgactivo == 1 ? Colors.green : Colors.red, 
+                                fontWeight: FontWeight.bold
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.edit, color: Colors.orange),
+                              onPressed: () => _mostrarFormularioUsuario(usuarioEditar: u),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.red),
+                              onPressed: () => _eliminarUsuario(u.iduser),
+                            ),
+                          ],
+                        ),
                         ),
                       );
                     },
@@ -198,8 +258,8 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _mostrarFormularioNuevoUsuario, // <-- ¡AQUÍ SE ABRE EL FORMULARIO!
+        floatingActionButton: FloatingActionButton(
+        onPressed: () => _mostrarFormularioUsuario(), // <-- Llamada para nuevo
         child: const Icon(Icons.add),
       ),
     );

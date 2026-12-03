@@ -107,7 +107,35 @@ class _PacientesScreenState extends State<PacientesScreen> {
       await _actualizarPacientes();
     }
   }
+    Future<void> _eliminarPaciente(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar paciente?'),
+        content: const Text('Esta acción no se puede deshacer. Si el paciente tiene servicios registrados, no se podrá borrar.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true), 
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
 
+    if (confirm == true) {
+      try {
+        await _pacienteService.eliminarPaciente(id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paciente eliminado')));
+          await _actualizarPacientes();
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
 
   // =====================================================
   // 5. FORMATO DE FECHAS
@@ -371,7 +399,34 @@ class _PacientesScreenState extends State<PacientesScreen> {
                             'Edad: $edadTexto',
                           ),
 
-                          trailing: const Icon(Icons.chevron_right),
+                                              trailing: puedeModificar 
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Botón Editar
+                              IconButton(
+                                icon: const Icon(Icons.edit, color: Colors.orange),
+                                tooltip: 'Editar',
+                                onPressed: () async {
+                                  // Abrir formulario en modo edición (asumiendo que tu form acepta el paciente)
+                                  final editado = await Navigator.push<bool>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => PacienteFormScreen(paciente: paciente), // <-- Le pasamos el paciente
+                                    ),
+                                  );
+                                  if (editado == true) await _actualizarPacientes();
+                                },
+                              ),
+                              // Botón Eliminar
+                              IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red),
+                                tooltip: 'Eliminar',
+                                onPressed: () => _eliminarPaciente(paciente.idPaciente!),
+                              ),
+                            ],
+                          )
+                        : const Icon(Icons.chevron_right),
 
                           // ==============================
                           // CONSULTAR DETALLE

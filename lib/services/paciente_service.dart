@@ -401,4 +401,21 @@ class PacienteService {
       );
     }
   }
+  Future<void> eliminarPaciente(int idPaciente) async {
+    final token = await _authService.obtenerToken();
+    if (token == null) throw Exception('Sesión no disponible');
+
+    final respuesta = await http.delete(
+      Uri.parse('${AuthService.baseUrl}/api/pacientes/$idPaciente'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 15));
+
+    if (respuesta.statusCode >= 300) {
+      final datos = jsonDecode(respuesta.body);
+      throw Exception(datos['mensaje'] ?? 'Error al eliminar paciente');
+    }
+  }
+
+
+
 }
