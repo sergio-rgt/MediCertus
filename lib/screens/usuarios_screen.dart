@@ -39,12 +39,20 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
   }
 
   // --- FORMULARIO DE CREACIÓN ---
-    void _mostrarFormularioUsuario({Usuario? usuarioEditar}) {
+     void _mostrarFormularioUsuario({Usuario? usuarioEditar}) {
     final formKey = GlobalKey<FormState>();
     final coduserController = TextEditingController(text: usuarioEditar?.coduser ?? '');
     final passController = TextEditingController();
     final nombreController = TextEditingController(text: usuarioEditar?.nombre ?? '');
+    
+    // Validación del rol (por si viene nulo o desconocido)
     String rolSeleccionado = usuarioEditar?.rol ?? '1';
+    if (!['1', '2', '3'].contains(rolSeleccionado)) {
+      rolSeleccionado = '1'; 
+    }
+
+    // NUEVO: Variable para el estado (1 = Activo, 0 = Inactivo)
+    int estadoSeleccionado = usuarioEditar?.flgactivo ?? 1;
 
     showDialog(
       context: context,
@@ -76,6 +84,8 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                       validator: (v) => v!.length < 4 ? 'Mínimo 4 caracteres' : null,
                     ),
                   const SizedBox(height: 16),
+                  
+                  // Dropdown de Rol
                   DropdownButtonFormField<String>(
                     value: rolSeleccionado,
                     decoration: const InputDecoration(labelText: 'Rol'),
@@ -85,6 +95,19 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                       DropdownMenuItem(value: '3', child: Text('Médico')),
                     ],
                     onChanged: (val) => rolSeleccionado = val!,
+                  ),
+                  
+                  const SizedBox(height: 16),
+
+                  // NUEVO: Dropdown de Estado
+                  DropdownButtonFormField<int>(
+                    value: estadoSeleccionado,
+                    decoration: const InputDecoration(labelText: 'Estado'),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('Activo')),
+                      DropdownMenuItem(value: 0, child: Text('Inactivo')),
+                    ],
+                    onChanged: (val) => estadoSeleccionado = val!,
                   ),
                 ],
               ),
@@ -99,7 +122,7 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                     final data = {
                       'coduser': coduserController.text.trim(),
                       'nombre': nombreController.text.trim(),
-                      'flgactivo': usuarioEditar?.flgactivo ?? 1, // Mantiene el estado actual
+                      'flgactivo': estadoSeleccionado, // <-- AQUÍ ENVIAMOS EL ESTADO SELECCIONADO
                       'rol': int.parse(rolSeleccionado),
                     };
                     
@@ -127,7 +150,6 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
       },
     );
   }
-
     Future<void> _eliminarUsuario(int id) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -211,7 +233,7 @@ class _UsuariosScreenState extends State<UsuariosScreen> {
                 return RefreshIndicator(
                   onRefresh: _actualizar,
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 90),
                     itemCount: usuarios.length,
                     itemBuilder: (context, index) {
                       final u = usuarios[index];

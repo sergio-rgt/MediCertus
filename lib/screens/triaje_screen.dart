@@ -5,8 +5,15 @@ class TriajeScreen extends StatefulWidget {
   final int idServicio;
   final String paciente;
   final String edad;
+  final String sexo; 
 
-  const TriajeScreen({super.key, required this.idServicio, required this.paciente, required this.edad});
+  const TriajeScreen({
+    super.key, 
+    required this.idServicio, 
+    required this.paciente, 
+    required this.edad,
+    required this.sexo, // <-- ESTA ES LA LÍNEA QUE FALTA
+  });
 
   @override
   State<TriajeScreen> createState() => _TriajeScreenState();
@@ -24,7 +31,36 @@ class _TriajeScreenState extends State<TriajeScreen> {
   final _latidosController = TextEditingController();
 
   bool _cargando = false;
+  bool _tieneTriajeExistente = false;
   Map<String, dynamic>? _orientacion;
+
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarTriajeExistente();
+  }
+
+  Future<void> _cargarTriajeExistente() async {
+    try {
+      final triaje = await _service.obtenerTriaje(widget.idServicio);
+      if (triaje != null) {
+        setState(() {
+          _tieneTriajeExistente = true;
+          _tallaController.text = triaje['talla']?.toString() ?? '';
+          _pesoController.text = triaje['peso']?.toString() ?? '';
+          _presionSisController.text = triaje['presion_sistolica']?.toString() ?? '';
+          _presionDiaController.text = triaje['presion_diastolica']?.toString() ?? '';
+          _latidosController.text = triaje['latidos_por_minuto']?.toString() ?? '';
+          _temperaturaController.text = triaje['temperatura']?.toString() ?? '';
+        });
+      }
+    } catch (e) {
+      debugPrint('No se encontró triaje previo: $e');
+    }
+  }
+
+
 
   double _calcularImc() {
     final talla = double.tryParse(_tallaController.text) ?? 0;
@@ -34,45 +70,55 @@ class _TriajeScreenState extends State<TriajeScreen> {
     return double.parse((peso / (tallaMetros * tallaMetros)).toStringAsFixed(2));
   }
 
-  Future<void> _guardarTriaje(bool soloOrientar) async {
+     Future<void> _guardarTriaje(bool soloOrientar) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _cargando = true);
 
+    // Convertimos los datos a número de forma segura
+    final talla = double.tryParse(_tallaController.text.replaceAll(',', '.')) ?? 0;
+    final peso = double.tryParse(_pesoController.text.replaceAll(',', '.')) ?? 0;
+    final pSis = int.tryParse(_presionSisController.text) ?? 0;
+    final pDia = int.tryParse(_presionDiaController.text) ?? 0;
+    final latidos = int.tryParse(_latidosController.text) ?? 0;
+    final temp = double.tryParse(_temperaturaController.text.replaceAll(',', '.')) ?? 0;
+
     final datos = {
-      'talla': double.parse(_tallaController.text),
-      'peso': double.parse(_pesoController.text),
-      'presion_sistolica': int.parse(_presionSisController.text),
-      'presion_diastolica': int.parse(_presionDiaController.text),
-      'latidos_por_minuto': int.parse(_latidosController.text),
-      'temperatura': double.parse(_temperaturaController.text),
+      'talla': talla,
+      'peso': peso,
+      'presion_sistolica': pSis,
+      'presion_diastolica': pDia,
+      'latidos_por_minuto': latidos,
+      'temperatura': temp,
     };
 
     try {
-      if (!soloOrientar) {
-        // Solo guardar en la BD
+      // AQUÍ ESTÁ LA MAGIA: Si ya existe, actualiza. Si no, crea uno nuevo.
+      if (_tieneTriajeExistente) {
+        await _service.actualizarTriaje(widget.idServicio, datos);
+      } else {
         await _service.guardarTriaje(widget.idServicio, datos);
+        setState(() => _tieneTriajeExistente = true); // Ahora ya existe en la BD
+      }
+
+      if (!soloOrientar) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Triaje guardado con éxito')));
       } else {
-        // Guardar y generar orientación
-        await _service.guardarTriaje(widget.idServicio, datos);
-        
         final datosOrientacion = {
           ...datos,
-          'edad': int.parse(widget.edad),
-          'sexo': 'M', // Nota: Deberías obtener el sexo real del paciente
+          'edad': int.tryParse(widget.edad) ?? 0,
+          'sexo': widget.sexo.toUpperCase(), 
           'imc': _calcularImc(),
         };
         
         final resultado = await _service.obtenerOrientacion(datosOrientacion);
-        setState(() => _orientacion = resultado);
+        if (mounted) setState(() => _orientacion = resultado);
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al procesar: $e')));
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -95,7 +141,10 @@ class _TriajeScreenState extends State<TriajeScreen> {
                   children: [
                     const Icon(Icons.person, color: Colors.blue),
                     const SizedBox(width: 12),
-                    Text('${widget.paciente}  |  Edad: ${widget.edad} años', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(
+                        '${widget.paciente}  |  Edad: ${widget.edad} años  |  Sexo: ${widget.sexo}', 
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   ],
                 ),
               ),

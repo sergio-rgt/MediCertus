@@ -113,6 +113,41 @@ class ServicioService {
     return resData['data'];
   }
 
+  // Obtener el triaje de un servicio (si ya existe)
+  Future<Map<String, dynamic>?> obtenerTriaje(int idServicio) async {
+    final token = await _authService.obtenerToken();
+    if (token == null) throw Exception('Sesión no disponible');
 
+    final respuesta = await http.get(
+      Uri.parse('${AuthService.baseUrl}/api/servicios/$idServicio/triaje'),
+      headers: {'Authorization': 'Bearer $token'},
+    ).timeout(const Duration(seconds: 15));
+
+    if (respuesta.statusCode == 404) return null; // No existe triaje aún
+    if (respuesta.statusCode != 200) throw Exception('Error al obtener triaje');
+
+    final resData = jsonDecode(respuesta.body);
+    if (resData['ok'] == true && resData['data'] != null) {
+      return resData['data'];
+    }
+    return null;
+  }
+
+  // Actualizar un triaje existente (PUT)
+  Future<void> actualizarTriaje(int idServicio, Map<String, dynamic> datos) async {
+    final token = await _authService.obtenerToken();
+    if (token == null) throw Exception('Sesión no disponible');
+
+    final respuesta = await http.put(
+      Uri.parse('${AuthService.baseUrl}/api/servicios/$idServicio/triaje'),
+      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode(datos),
+    ).timeout(const Duration(seconds: 15));
+
+    if (respuesta.statusCode >= 300) {
+      final resData = jsonDecode(respuesta.body);
+      throw Exception(resData['mensaje'] ?? 'Error al actualizar triaje');
+    }
+  }
 
 }

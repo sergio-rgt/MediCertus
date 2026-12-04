@@ -328,7 +328,7 @@ class _PacientesScreenState extends State<PacientesScreen> {
                   onRefresh: _actualizarPacientes,
                   child: ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 90),
                     itemCount: pacientes.length,
                     itemBuilder: (context, index) {
 

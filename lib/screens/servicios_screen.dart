@@ -128,7 +128,143 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
       },
     );
   }
+      void _mostrarFormularioEditarServicio(Map<String, dynamic> servicio) async {
+    List<Paciente> pacientes = [];
+    try {
+      pacientes = await _pacienteService.obtenerPacientes();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al cargar pacientes: $e')));
+      return;
+    }
+    
+    if (pacientes.isEmpty) return;
 
+    // 1. LIMPIAMOS LA LISTA DE PACIENTES (Evita duplicados de la BD)
+    final Map<int, Paciente> pacientesMap = {};
+    for (var p in pacientes) {
+      if (p.idPaciente != null) {
+        pacientesMap[p.idPaciente!] = p;
+      }
+    }
+    final pacientesLimpios = pacientesMap.values.toList();
+
+    int? idPacienteSeleccionado = int.tryParse(servicio['id_paciente'].toString());
+
+    // Verificamos si el paciente original aún existe en la lista
+    final bool pacienteExiste = pacientesLimpios.any((p) => p.idPaciente == idPacienteSeleccionado);
+    if (!pacienteExiste) {
+      idPacienteSeleccionado = null; // Si fue borrado, forzamos a que elija uno nuevo
+    }
+    
+        DateTime fechaSeleccionada = DateTime.tryParse(servicio['fecha_hora_servicio'].toString()) ?? DateTime.now();
+    
+    // 1. CONTROLAMOS EL ESTADO (1=Pendiente, 2=Culminado, 0=Anulado)
+    int statusSeleccionado = int.tryParse(servicio['flg_status'].toString()) ?? 1;
+    
+    // Nos aseguramos de que si el estado viene nulo o raro, por defecto sea 1
+    if (![1, 2,3].contains(statusSeleccionado)) {
+      statusSeleccionado = 1; 
+    }
+
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder( 
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: const Text('Editar Servicio'),
+              content: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<int>(
+                      value: idPacienteSeleccionado,
+                      decoration: const InputDecoration(labelText: 'Paciente'),
+                      hint: const Text('Seleccione un paciente'),
+                      items: pacientesLimpios.map((p) {
+                        return DropdownMenuItem(
+                          value: p.idPaciente,
+                          child: Text('${p.nombres} ${p.apePaterno}'.trim(), overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (val) => setStateDialog(() => idPacienteSeleccionado = val),
+                      validator: (v) => v == null ? 'Debe seleccionar un paciente' : null,
+                    ),
+                    const SizedBox(height: 16),
+                    ListTile(
+                      title: const Text('Fecha y Hora'),
+                      subtitle: Text('${fechaSeleccionada.day}/${fechaSeleccionada.month}/${fechaSeleccionada.year} - ${fechaSeleccionada.hour}:${fechaSeleccionada.minute.toString().padLeft(2, '0')}'),
+                      trailing: const Icon(Icons.calendar_today),
+                      onTap: () async {
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate: fechaSeleccionada,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2030),
+                        );
+                        if (date != null) {
+                          if (!context.mounted) return;
+                          final time = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay.fromDateTime(fechaSeleccionada),
+                          );
+                          if (time != null) {
+                            setStateDialog(() {
+                              fechaSeleccionada = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+                            });
+                          }
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    // 3. DROPDOWN DE ESTADO BLINDADO
+                                        DropdownButtonFormField<int>(
+                      value: statusSeleccionado,
+                      decoration: const InputDecoration(labelText: 'Estado'),
+                      items: const [
+                        DropdownMenuItem(value: 1, child: Text('Pendiente')),
+                        DropdownMenuItem(value: 2, child: Text('Culminado')),
+                        DropdownMenuItem(value: 3, child: Text('Anulado')),
+                      ],
+                      onChanged: (val) => setStateDialog(() => statusSeleccionado = val!),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+                ElevatedButton(
+                  onPressed: () async {
+                    if (formKey.currentState!.validate()) {
+                      try {
+                        final fechaStr = "${fechaSeleccionada.year}-${fechaSeleccionada.month.toString().padLeft(2, '0')}-${fechaSeleccionada.day.toString().padLeft(2, '0')} ${fechaSeleccionada.hour.toString().padLeft(2, '0')}:${fechaSeleccionada.minute.toString().padLeft(2, '0')}:00";
+                        
+                        await _service.actualizarServicio(
+                          int.parse(servicio['id_servicio'].toString()),
+                          idPacienteSeleccionado!,
+                          fechaStr,
+                          statusSeleccionado
+                        );
+                        if (context.mounted) Navigator.pop(context);
+                        _actualizar();
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Servicio actualizado')));
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                      }
+                    }
+                  },
+                  child: const Text('Actualizar'),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -180,7 +316,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                 return RefreshIndicator(
                   onRefresh: _actualizar,
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 90),
                     itemCount: servicios.length,
                     itemBuilder: (context, index) {
                       final s = servicios[index];
@@ -217,8 +353,10 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                                     ),
                                   ),
                                   Icon(
-                                    s['flg_status'] == 1 ? Icons.check_circle : Icons.cancel,
-                                    color: s['flg_status'] == 1 ? Colors.green : Colors.red,
+                                    s['flg_status'] == 2 ? Icons.check_circle : // Culminado (Verde)
+                                    (s['flg_status'] == 3 ? Icons.cancel : Icons.access_time_filled), // Anulado (Rojo) / Pendiente (Amarillo)
+                                    color: s['flg_status'] == 2 ? Colors.green : 
+                                           (s['flg_status'] == 3 ? Colors.red : Colors.orange),
                                   ),
                                 ],
                               ),
@@ -228,13 +366,11 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   // Botón Editar
+                                                                  
                                   TextButton.icon(
                                     icon: const Icon(Icons.edit, size: 18, color: Colors.orange),
                                     label: const Text('Editar', style: TextStyle(color: Colors.orange)),
-                                    onPressed: () {
-                                      // Aquí llamaremos a la pantalla de editar después
-                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Editar pendiente de implementar')));
-                                    },
+                                    onPressed: () => _mostrarFormularioEditarServicio(s), // <-- LLAMAMOS A LA FUNCIÓN NUEVA
                                   ),
                                   // Botón Anular
                                   TextButton.icon(
@@ -276,6 +412,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                                             idServicio: s['id_servicio'],
                                             paciente: s['paciente'] ?? 'Paciente',
                                             edad: s['edad']?.toString() ?? '0',
+                                            sexo: s['sexo']?.toString() ?? 'M',
                                           ),
                                         ),
                                       ).then((_) => _actualizar()); // Recargar al volver
