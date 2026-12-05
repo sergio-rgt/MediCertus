@@ -14,9 +14,11 @@ class ServiciosScreen extends StatefulWidget {
 class _ServiciosScreenState extends State<ServiciosScreen> {
   final ServicioService _service = ServicioService();
   final PacienteService _pacienteService = PacienteService();
+  // 'late' promete a Dart que se inicializará antes de usarse (en initState).
   late Future<List<dynamic>> _serviciosFuture;
   String _busqueda = '';
 
+  // Se ejecuta una sola vez al crear la pantalla; ideal para cargas iniciales.
   @override
   void initState() {
     super.initState();
@@ -28,17 +30,20 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
   }
 
   Future<void> _actualizar() async {
+    // setState avisa a Flutter que re-dibuje la pantalla con el nuevo Future.
     setState(() { _cargarServicios(); });
     try { await _serviciosFuture; } catch (_) {}
   }
 
   // --- FORMULARIO DE NUEVO SERVICIO ---
+  // Función async que abre un diálogo modal para crear un servicio.
   void _mostrarFormularioNuevoServicio() async {
     // 1. Primero cargamos los pacientes para el dropdown
     List<Paciente> pacientes = [];
     try {
       pacientes = await _pacienteService.obtenerPacientes();
     } catch (e) {
+      // 'mounted' verifica que la pantalla siga abierta tras esperar una petición async.
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al cargar pacientes: $e')));
       return;
     }
@@ -52,6 +57,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
 
     int? idPacienteSeleccionado;
     DateTime fechaSeleccionada = DateTime.now();
+    // GlobalKey permite validar el formulario desde fuera del widget Form.
     final formKey = GlobalKey<FormState>();
 
     showDialog(
@@ -62,6 +68,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
           content: Form(
             key: formKey,
             child: Column(
+              // mainAxisSize.min hace que la columna ocupe solo lo necesario dentro del diálogo.
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<int>(
@@ -78,9 +85,11 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                 const SizedBox(height: 16),
                 ListTile(
                   title: const Text('Fecha y Hora'),
+                  // padLeft(2, '0') rellena con cero a la izquierda (ej. "5" -> "05").
                   subtitle: Text('${fechaSeleccionada.day}/${fechaSeleccionada.month}/${fechaSeleccionada.year} - ${fechaSeleccionada.hour}:${fechaSeleccionada.minute.toString().padLeft(2, '0')}'),
                   trailing: const Icon(Icons.calendar_today),
                   onTap: () async {
+                    // showDatePicker y showTimePicker son diálogos nativos asíncronos.
                     final date = await showDatePicker(
                       context: context,
                       initialDate: fechaSeleccionada,
@@ -95,6 +104,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                       );
                       if (time != null) {
                         fechaSeleccionada = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+                        // Truco de bajo nivel para forzar el repintado del diálogo sin StatefulBuilder.
                         (context as Element).markNeedsBuild(); // Refresca el diálogo
                       }
                     }
@@ -140,6 +150,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
     if (pacientes.isEmpty) return;
 
     // 1. LIMPIAMOS LA LISTA DE PACIENTES (Evita duplicados de la BD)
+    // Se usa un Map por idPaciente para quedarse con un solo registro por ID.
     final Map<int, Paciente> pacientesMap = {};
     for (var p in pacientes) {
       if (p.idPaciente != null) {
@@ -148,6 +159,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
     }
     final pacientesLimpios = pacientesMap.values.toList();
 
+    // int.tryParse convierte a int de forma segura sin lanzar error si viene nulo/texto.
     int? idPacienteSeleccionado = int.tryParse(servicio['id_paciente'].toString());
 
     // Verificamos si el paciente original aún existe en la lista
@@ -171,6 +183,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
     showDialog(
       context: context,
       builder: (context) {
+        // StatefulBuilder da un 'setStateDialog' local para actualizar solo el contenido del modal.
         return StatefulBuilder( 
           builder: (context, setStateDialog) {
             return AlertDialog(
@@ -190,6 +203,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                           child: Text('${p.nombres} ${p.apePaterno}'.trim(), overflow: TextOverflow.ellipsis),
                         );
                       }).toList(),
+                      // Usa setStateDialog (no setState de la pantalla) para refrescar el dropdown dentro del modal.
                       onChanged: (val) => setStateDialog(() => idPacienteSeleccionado = val),
                       validator: (v) => v == null ? 'Debe seleccionar un paciente' : null,
                     ),
@@ -220,8 +234,8 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    // 3. DROPDOWN DE ESTADO BLINDADO
-                                        DropdownButtonFormField<int>(
+// 3. DROPDOWN DE ESTADO BLINDADO
+                    DropdownButtonFormField<int>(
                       value: statusSeleccionado,
                       decoration: const InputDecoration(labelText: 'Estado'),
                       items: const [
@@ -229,6 +243,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                         DropdownMenuItem(value: 2, child: Text('Culminado')),
                         DropdownMenuItem(value: 3, child: Text('Anulado')),
                       ],
+                      // setStateDialog actualiza el estado solo dentro del AlertDialog.
                       onChanged: (val) => setStateDialog(() => statusSeleccionado = val!),
                     ),
                   ],
@@ -290,10 +305,13 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
+              // Redibuja la pantalla al escribir para aplicar el filtro en memoria.
               onChanged: (val) => setState(() => _busqueda = val.toLowerCase()),
             ),
           ),
+          // Expanded es obligatorio cuando un widget con altura dinámica (ListView) va dentro de Column.
           Expanded(
+            // FutureBuilder construye la UI según el estado de una petición asíncrona (_serviciosFuture).
             child: FutureBuilder<List<dynamic>>(
               future: _serviciosFuture,
               builder: (context, snapshot) {
@@ -313,8 +331,10 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
 
                 if (servicios.isEmpty) return const Center(child: Text('No se encontraron servicios'));
 
+                // RefreshIndicator habilita el gesto de deslizar hacia abajo para recargar.
                 return RefreshIndicator(
                   onRefresh: _actualizar,
+                  // ListView.builder crea solo los elementos visibles en pantalla (mejor rendimiento).
                   child: ListView.builder(
                     padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 90),
                     itemCount: servicios.length,
@@ -377,6 +397,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                                     icon: const Icon(Icons.block, size: 18, color: Colors.grey),
                                     label: const Text('Anular', style: TextStyle(color: Colors.grey)),
                                     onPressed: () async {
+                                      // showDialog<bool> espera un valor booleano al cerrar el modal con Navigator.pop.
                                       final confirm = await showDialog<bool>(
                                         context: context,
                                         builder: (context) => AlertDialog(
@@ -405,6 +426,7 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
                                     label: const Text('Triaje'),
                                     style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
                                     onPressed: () {
+                                      // Navigator.push abre TriajeScreen; .then(...) se ejecuta cuando regresas de esa pantalla.
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(

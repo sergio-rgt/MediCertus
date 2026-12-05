@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/servicio_service.dart';
 
+// StatefulWidget porque la pantalla cambia de estado (carga de datos, IMC, orientación).
 class TriajeScreen extends StatefulWidget {
   final int idServicio;
   final String paciente;
@@ -23,6 +24,7 @@ class _TriajeScreenState extends State<TriajeScreen> {
   final _formKey = GlobalKey<FormState>();
   final ServicioService _service = ServicioService();
 
+  // Controladores: permiten leer y escribir el texto de cada campo del formulario.
   final _tallaController = TextEditingController();
   final _pesoController = TextEditingController();
   final _temperaturaController = TextEditingController();
@@ -32,9 +34,10 @@ class _TriajeScreenState extends State<TriajeScreen> {
 
   bool _cargando = false;
   bool _tieneTriajeExistente = false;
+  // El '?' indica que _orientacion puede ser null antes de generar la orientación.
   Map<String, dynamic>? _orientacion;
 
-
+  // Se ejecuta una sola vez al abrir la pantalla para consultar si ya hay triaje.
   @override
   void initState() {
     super.initState();
@@ -43,6 +46,7 @@ class _TriajeScreenState extends State<TriajeScreen> {
 
   Future<void> _cargarTriajeExistente() async {
     try {
+      // 'widget.idServicio' accede al dato recibido en TriajeScreen.
       final triaje = await _service.obtenerTriaje(widget.idServicio);
       if (triaje != null) {
         setState(() {
@@ -60,8 +64,6 @@ class _TriajeScreenState extends State<TriajeScreen> {
     }
   }
 
-
-
   double _calcularImc() {
     final talla = double.tryParse(_tallaController.text) ?? 0;
     final peso = double.tryParse(_pesoController.text) ?? 0;
@@ -70,11 +72,11 @@ class _TriajeScreenState extends State<TriajeScreen> {
     return double.parse((peso / (tallaMetros * tallaMetros)).toStringAsFixed(2));
   }
 
-     Future<void> _guardarTriaje(bool soloOrientar) async {
+  Future<void> _guardarTriaje(bool soloOrientar) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _cargando = true);
 
-    // Convertimos los datos a número de forma segura
+    // replaceAll(',', '.') normaliza comas decimales para que double.tryParse no falle.
     final talla = double.tryParse(_tallaController.text.replaceAll(',', '.')) ?? 0;
     final peso = double.tryParse(_pesoController.text.replaceAll(',', '.')) ?? 0;
     final pSis = int.tryParse(_presionSisController.text) ?? 0;
@@ -103,6 +105,7 @@ class _TriajeScreenState extends State<TriajeScreen> {
       if (!soloOrientar) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Triaje guardado con éxito')));
       } else {
+        // El operador '...' copia todos los pares de 'datos' y agrega los campos extra.
         final datosOrientacion = {
           ...datos,
           'edad': int.tryParse(widget.edad) ?? 0,
@@ -116,9 +119,11 @@ class _TriajeScreenState extends State<TriajeScreen> {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al procesar: $e')));
     } finally {
+      // 'finally' corre siempre al terminar (haya éxito o error) para quitar la carga.
       if (mounted) setState(() => _cargando = false);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -141,10 +146,14 @@ class _TriajeScreenState extends State<TriajeScreen> {
                   children: [
                     const Icon(Icons.person, color: Colors.blue),
                     const SizedBox(width: 12),
-                    Text(
-                        '${widget.paciente}  |  Edad: ${widget.edad} años  |  Sexo: ${widget.sexo}', 
+                    // Expanded hace que el texto use el ancho restante y no cause desbordamiento.
+                    Expanded(
+                      child: Text(
+                        '${widget.paciente}  |  Edad: ${widget.edad} años  |  Sexo: ${widget.sexo}',
                         style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                        softWrap: true,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -196,27 +205,43 @@ class _TriajeScreenState extends State<TriajeScreen> {
                   const SizedBox(height: 24),
                   
                   // Botones
-                  Row(
+                  // Wrap acomoda los botones en fila y salta a la siguiente línea si no caben.
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
                     children: [
                       ElevatedButton(
+                        // Al pasar null a onPressed, Flutter deshabilita el botón automáticamente.
                         onPressed: _cargando ? null : () => _guardarTriaje(false),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1565C0), foregroundColor: Colors.white),
-                        child: _cargando ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Guardar triaje'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1565C0),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        ),
+                        child: _cargando
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              )
+                            : const Text('Guardar triaje'),
                       ),
-                      const SizedBox(width: 12),
                       OutlinedButton(
                         onPressed: _cargando ? null : () => _guardarTriaje(true),
-                        style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF1565C0)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF1565C0),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        ),
                         child: const Text('Generar orientación preliminar'),
                       ),
                     ],
-                  )
+                  ),
                 ],
               ),
             ),
 
             // Resultados de Orientación
-                        // Resultados de Orientación
+            // '...[' desempaqueta varios widgets dentro de la Column solo si _orientacion no es null.
             if (_orientacion != null) ...[
               const SizedBox(height: 30),
               const Text(
@@ -235,6 +260,7 @@ class _TriajeScreenState extends State<TriajeScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // El '!' afirma que _orientacion no es null en este punto.
                           _etiquetaEstado('Nivel global', _orientacion!['nivel_global']),
                           const SizedBox(width: 24),
                           Expanded(
@@ -255,13 +281,14 @@ class _TriajeScreenState extends State<TriajeScreen> {
                       
                       const Divider(height: 30),
 
-                      // --- HALLAZGOS DETECTADOS ---
+                     // --- HALLAZGOS DETECTADOS ---
                       const Text('Hallazgos detectados', style: TextStyle(color: Colors.grey, fontSize: 12)),
                       const SizedBox(height: 8),
                       
                       if ((_orientacion!['hallazgos'] as List).isEmpty)
                         const Text('No hay hallazgos para mostrar.')
                       else
+                        // 'as List' trata el dato dinámico como lista; '.map' transforma cada elemento en un widget.
                         ...(_orientacion!['hallazgos'] as List).map((h) {
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
@@ -352,19 +379,23 @@ class _TriajeScreenState extends State<TriajeScreen> {
     );
   }
 
+  // Helper reutilizable para crear campos numéricos con validación y recálculo en vivo.
   Widget _campoNumerico(String label, TextEditingController controller) {
     
     return TextFormField(
       controller: controller,
+      // Teclado numérico con soporte para decimales.
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
       validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
+      // '_' ignora el texto recibido; setState redibuja la pantalla para refrescar el IMC.
       onChanged: (_) => setState(() {}), // Para actualizar el IMC en tiempo real
       
     );
     
   }
   // 2. Tu función de colores, va AFUERA de la anterior
+  // El '?.' evita error si 'severidad' es null antes de pasar a minúsculas.
   Color _getColorSeveridad(String? severidad) {
     switch (severidad?.toLowerCase()) {
       case 'alta': 
@@ -381,6 +412,7 @@ class _TriajeScreenState extends State<TriajeScreen> {
 
 
 
+  // Dibuja una insignia (badge) con color según el nivel global de orientación.
   Widget _etiquetaEstado(String label, String valor) {
     Color color = Colors.grey;
     if (valor == 'alta') color = Colors.red;

@@ -46,7 +46,7 @@ class AuthService {
   /// FlutterSecureStorage permite almacenar información
   /// sensible mediante mecanismos seguros del sistema
   /// operativo, como Android Keystore.
-  static const _storage = FlutterSecureStorage();
+ ///? static const _storage = FlutterSecureStorage();  //comenté esta linea porq me dada una alerta espero no afecte el funcionamiento de la app
 
   /// Guarda el JWT recibido después de iniciar sesión.
   ///

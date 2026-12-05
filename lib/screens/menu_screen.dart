@@ -5,15 +5,17 @@ import 'pacientes_screen.dart';
 import 'usuarios_screen.dart';
 import 'servicios_screen.dart';
 
+// Pantalla principal del menú; no guarda estado interno (StatelessWidget).
 class MenuScreen extends StatelessWidget {
-  final Usuario usuario;
+  final Usuario usuario; // Datos del usuario autenticado (nombre, rol, código).
 
   const MenuScreen({super.key, required this.usuario});
 
+  // Borra el token JWT guardado y vuelve a la pantalla inicial ('/').
   Future<void> _cerrarSesion(BuildContext context) async {
     try {
       await AuthService().eliminarToken();
-      if (!context.mounted) return;
+      if (!context.mounted) return; // Evita usar context si la pantalla ya se cerró.
       Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
     } catch (error) {
       if (!context.mounted) return;
@@ -23,7 +25,7 @@ class MenuScreen extends StatelessWidget {
     }
   }
 
-  // Widget para crear cada una de las tarjetas
+  // Widget reutilizable para dibujar cada tarjeta de módulo del menú.
   Widget _crearModulo(
     BuildContext context, {
     required String titulo,
@@ -50,11 +52,12 @@ class MenuScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
+          onTap: onTap, // Acción al tocar la tarjeta (navegar al módulo).
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Row(
               children: [
+                // Ícono del módulo con fondo suave del color del tema.
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -64,6 +67,7 @@ class MenuScreen extends StatelessWidget {
                   child: Icon(icono, color: colorTema, size: 30),
                 ),
                 const SizedBox(width: 20),
+                // Título y descripción del módulo.
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,13 +102,15 @@ class MenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Convierte el rol a entero para validar permisos (1: Admin, 2: Operador, 3: Médico).
     final rol = int.tryParse(usuario.rol);
-    
-    // Lógica de permisos
+
+    // Reglas de acceso por rol.
     final puedeUsuarios = rol == 1;
     final puedePacientes = rol == 1 || rol == 2 || rol == 3;
     final puedeServicios = rol == 1 || rol == 3;
 
+    // Etiqueta legible del rol para mostrar en pantalla.
     final nombreRol = switch (rol) {
       1 => 'Administrador',
       2 => 'Operador',
@@ -114,8 +120,8 @@ class MenuScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
-      
-      // 1. APP BAR LIMPIO (Solo título y botón de salir)
+
+      // Barra superior con título y botón para cerrar sesión.
       appBar: AppBar(
         title: const Text('MediCertus'),
         backgroundColor: const Color(0xFF1565C0),
@@ -129,14 +135,14 @@ class MenuScreen extends StatelessWidget {
         ],
       ),
 
-      // 2. CUERPO CON LAS TARJETAS UNA DEBAJO DE OTRA
+      // Contenido desplazable con encabezado de usuario y tarjetas de módulos.
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Saludo al usuario
+              // Encabezado con datos del usuario activo.
               Row(
                 children: [
                   CircleAvatar(
@@ -170,7 +176,7 @@ class MenuScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              
+
               const SizedBox(height: 32),
               const Divider(),
               const SizedBox(height: 16),
@@ -186,7 +192,7 @@ class MenuScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // 3. LAS TARJETAS (Filtradas por rol)
+              // Tarjetas visibles según los permisos del rol.
               if (puedeUsuarios)
                 _crearModulo(
                   context,
@@ -216,8 +222,8 @@ class MenuScreen extends StatelessWidget {
                   colorTema: Colors.teal,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ServiciosScreen())),
                 ),
-                
-              // Mensaje si el rol no tiene módulos
+
+              // Aviso si el rol no tiene ningún módulo habilitado.
               if (!puedeUsuarios && !puedePacientes && !puedeServicios)
                 const Text('No hay módulos autorizados para este rol.'),
             ],
